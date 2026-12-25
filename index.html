@@ -58,7 +58,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .l1,.l2{fill:none;stroke-width:2.2;stroke-linejoin:round}.l1{stroke:var(--accent)}.l2{stroke:var(--muted);stroke-dasharray:5 4;stroke-width:1.6}
 .grid{stroke:var(--line);stroke-width:1}.ax{fill:var(--muted);font-size:11px}.cur{stroke:var(--muted);stroke-width:1}
 #csvg{width:100%;height:auto;display:block;touch-action:pan-y}
-.sl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}.sl label{font-size:14px;color:var(--muted)}.sl b{color:var(--ink)}.sl input{width:100%;accent-color:var(--accent)}
+.sl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}.sl input[type=date]{width:auto;display:block;font:inherit;padding:4px 8px;margin:4px 0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.sl label{font-size:14px;color:var(--muted)}.sl b{color:var(--ink)}.sl input{width:100%;accent-color:var(--accent)}
 .lg{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-bottom:6px}.lg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 #rd{min-height:22px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .note{font-size:13px;color:var(--muted);margin:10px 0 0}
@@ -199,12 +200,12 @@ function drawChart(){
   SER=series(view==='all'?Object.keys(ACC):[view]);var n=SER.D.length;
   if(rng.n!==n||rng.v!==view)rng={lo:0,hi:n-1,n:n,v:view};
   function cb(id,k,t){return '<label><input type="checkbox" id="'+id+'" '+(SHOW[k]?'checked':'')+'> '+t+'</label>'}
-  box.innerHTML='<div class="card"><h2>Wartość portfela w czasie</h2><div class="lg">'+cb('cs','spx','S&P 500 (portfel-duch)')+cb('cw','wig','WIG20 (portfel-duch)')+cb('cc','cost','Wartość wg kosztu zakupu')+'</div><div id="rd"></div><svg id="csvg" viewBox="0 0 700 320" role="img" aria-label="Wykres wartości portfela"></svg><div class="lg" id="lgd"></div><div class="sl"><label>Od: <b id="lol"></b><input type="range" id="lo" min="0" max="'+(n-1)+'" value="'+rng.lo+'"></label><label>Do: <b id="hil"></b><input type="range" id="hi" min="0" max="'+(n-1)+'" value="'+rng.hi+'"></label></div><p class="note" id="chk"></p><p class="note">Portfel-duch: każda Twoja wpłata i wypłata jest tego samego dnia odwzorowana w benchmarku (przeliczonym na PLN), więc porównanie nie jest zniekształcone terminem wpłat. Wycena dzienna używa kursów zamknięcia z Yahoo Finance; pozycje bez notowań są liczone po koszcie.</p></div>';
+  box.innerHTML='<div class="card"><h2>Wartość portfela w czasie</h2><div class="lg">'+cb('cs','spx','S&P 500 (portfel-duch)')+cb('cw','wig','WIG20 (portfel-duch)')+cb('cc','cost','Wartość wg kosztu zakupu')+'</div><div id="rd"></div><svg id="csvg" viewBox="0 0 700 320" role="img" aria-label="Wykres wartości portfela"></svg><div class="lg" id="lgd"></div><div class="sl"><label>Od: <input type="date" id="dlo" min="'+SER.D[0]+'" max="'+SER.D[n-1]+'"><input type="range" id="lo" min="0" max="'+(n-1)+'" value="'+rng.lo+'"></label><label>Do: <input type="date" id="dhi" min="'+SER.D[0]+'" max="'+SER.D[n-1]+'"><input type="range" id="hi" min="0" max="'+(n-1)+'" value="'+rng.hi+'"></label></div><p class="note" id="chk"></p><p class="note">Portfel-duch: każda Twoja wpłata i wypłata jest tego samego dnia odwzorowana w benchmarku (przeliczonym na PLN), więc porównanie nie jest zniekształcone terminem wpłat. Wycena dzienna używa kursów zamknięcia z Yahoo Finance; pozycje bez notowań są liczone po koszcie.</p></div>';
   paint();
 }
 function paint(){
   var S=SER,lo=rng.lo,hi=rng.hi,L=lines(),D=S.D.slice(lo,hi+1),m=D.length;
-  document.getElementById('lol').textContent=dpl(S.D[lo]);document.getElementById('hil').textContent=dpl(S.D[hi]);
+  var a1=document.getElementById('dlo'),a2=document.getElementById('dhi');if(a1)a1.value=S.D[lo];if(a2)a2.value=S.D[hi];
   var all=[];L.forEach(function(l){all=all.concat(l[1].slice(lo,hi+1))});
   var mn=Math.min.apply(null,all),mx=Math.max.apply(null,all),pad=(mx-mn||1)*0.08;mn=Math.max(0,mn-pad);mx+=pad;
   var l0=64,R=16,T=12,H=320,W=700,bt=28;
@@ -226,6 +227,14 @@ document.addEventListener('input',function(e){
   document.getElementById('lo').value=rng.lo;document.getElementById('hi').value=rng.hi;paint();
 });
 document.addEventListener('change',function(e){var m={cs:'spx',cw:'wig',cc:'cost'}[e.target.id];if(m){SHOW[m]=e.target.checked;paint()}});
+document.addEventListener('change',function(e){
+  var id=e.target.id;if(id!=='dlo'&&id!=='dhi')return;
+  var v=e.target.value,D=SER.D,n=D.length,i;if(!v){paint();return}
+  if(id==='dlo'){i=0;while(i<n-1&&D[i]<v)i++;rng.lo=Math.min(i,rng.hi-1)}
+  else{i=n-1;while(i>0&&D[i]>v)i--;rng.hi=Math.max(i,rng.lo+1)}
+  rng.lo=Math.max(0,rng.lo);rng.hi=Math.min(n-1,rng.hi);
+  document.getElementById('lo').value=rng.lo;document.getElementById('hi').value=rng.hi;paint();
+});
 document.addEventListener('pointermove',function(e){
   var sv=e.target.closest&&e.target.closest('#csvg');if(!sv||!SER)return;
   var r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*700,m=rng.hi-rng.lo+1,i=Math.round((x-64)/(700-64-16)*(m-1));
