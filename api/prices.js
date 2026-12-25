@@ -1,5 +1,5 @@
 // Vercel serverless function: returns daily closing prices from Yahoo Finance.
-// GET /api/prices?symbols=SNT.WA,NVDA,^GSPC&from=2025-08-01
+// GET ../api/prices?symbols=SNT.WA,NVDA,^GSPC&from=2025-08-01
 module.exports = async (req, res) => {
   const syms = String(req.query.symbols || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 40);
   const from = Math.floor(new Date((req.query.from || '2024-10-01') + 'T00:00:00Z').getTime() / 1000);
