@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Portfel XTB</title>
+<meta name="claude:search" content="Prosta strona do analizy portfela inwestycyjnego z brokera XTB. Po imporcie plików XLSX z XTB (np. konto zwykłe i IKE) strona pokazuje podsumowanie wpłat, dywidend i odsetek oraz wykres składu portfela w procentach, razem i osobno dla każdego konta. Pliki są czytane tylko w przeglądarce. Wygląd jest spokojny, w stylu aplikacji finansowej.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#f4f6f4;--panel:#fff;--ink:#17262b;--muted:#5b6b70;--line:#d9e0dd;--accent:#0f6e64;--accent-ink:#fff;--soft:#e3f0ed;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1719;--panel:#162124;--ink:#e6eeec;--muted:#93a6a8;--line:#27363a;--accent:#4cc3b3;--accent-ink:#06211e;--soft:#1b3030;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1719;--panel:#162124;--ink:#e6eeec;--muted:#93a6a8;--line:#27363a;--accent:#4cc3b3;--accent-ink:#06211e;--soft:#1b3030;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--line);padding:24px 16px;background:var(--panel)}
+.brand{font-weight:700;font-size:18px;margin:0 8px 28px}
+nav button{display:block;width:100%;text-align:left;font:inherit;font-weight:500;color:var(--ink);background:none;border:0;border-radius:8px;padding:10px 12px;cursor:pointer}
+nav button[aria-current="page"]{background:var(--soft);color:var(--accent)}
+nav button:hover{background:var(--soft)}
+main{padding:48px clamp(20px,6vw,72px);max-width:760px}
+h1{font-size:clamp(26px,4vw,34px);line-height:1.2;margin:0 0 12px;font-weight:700}
+p{color:var(--muted);margin:0 0 24px;max-width:60ch}
+.drop{border:1.5px dashed var(--line);border-radius:12px;background:var(--panel);padding:32px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.btn{font:inherit;font-weight:600;background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:11px 18px;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{font-size:14px;color:var(--muted);margin:0}
+.result{margin-top:20px;padding:14px 16px;border-radius:10px;background:var(--soft);display:none}
+.result.on{display:block}
+.result strong{display:block}
+.result span{color:var(--muted);font-size:14px}
+.err{background:transparent;border:1px solid #c0392b;color:#c0392b}
+
+.tabs{display:none;gap:8px;margin:28px 0 16px;flex-wrap:wrap}.tabs.on{display:flex}
+.tab{font:inherit;font-weight:500;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 16px;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#dash{display:none}#dash.on{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:24px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi small{display:block;color:var(--muted);font-size:13px}.kpi b{font-size:19px;font-variant-numeric:tabular-nums}
+.pos{color:var(--accent)}.neg{color:#c0392b}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.card h2{font-size:17px;margin:0 0 14px}
+.comp{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+.donut{width:200px;height:200px;flex:none}
+.legend{list-style:none;margin:0;padding:0;flex:1;min-width:220px}
+.legend li{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:15px;font-variant-numeric:tabular-nums}
+.legend i{width:11px;height:11px;border-radius:3px;flex:none}.legend span{margin-left:auto;color:var(--muted)}
+.legend em{font-style:normal;font-weight:600;min-width:52px;text-align:right}
+[hidden]{display:none!important}
+.ddf{fill:#c0392b;fill-opacity:.28}.ddl{fill:none;stroke:#c0392b;stroke-width:1.6}
+.l3,.l4,.l5{fill:none;stroke-width:1.8;stroke-linejoin:round}.l3{stroke:#e0a030}.l4{stroke:#7a5cc4}.l5{stroke:var(--muted);stroke-dasharray:2 3}
+.lg label{cursor:pointer}
+.l1,.l2{fill:none;stroke-width:2.2;stroke-linejoin:round}.l1{stroke:var(--accent)}.l2{stroke:var(--muted);stroke-dasharray:5 4;stroke-width:1.6}
+.grid{stroke:var(--line);stroke-width:1}.ax{fill:var(--muted);font-size:11px}.cur{stroke:var(--muted);stroke-width:1}
+#csvg{width:100%;height:auto;display:block;touch-action:pan-y}
+.sl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}.sl input[type=date]{width:auto;display:block;font:inherit;padding:4px 8px;margin:4px 0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.sl label{font-size:14px;color:var(--muted)}.sl b{color:var(--ink)}.sl input{width:100%;accent-color:var(--accent)}
+.lg{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-bottom:6px}.lg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+#rd{min-height:22px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+main{max-width:900px}
+@media (max-width:680px){.app{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line);padding:14px 12px}.brand{margin-bottom:10px}main{padding:28px 20px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav aria-label="Menu główne">
+    <div class="brand">Portfel XTB</div>
+    <button type="button" aria-current="page" id="menu-import">Import danych</button>
+    <button type="button" id="menu-charts">Wykresy</button>
+  </nav>
+  <main>
+    <section id="v-import">
+    <h1>Zacznij od importu danych</h1>
+    <p>Wybierz jeden lub kilka plików XLSX z historią konta wyeksportowanych z xStation, np. osobno dla konta zwykłego i IKE.</p>
+    <div class="drop">
+      <button type="button" class="btn" id="pick">Wybierz plik z XTB</button>
+      <p class="hint">Plik jest otwierany tylko w Twojej przeglądarce i nie trafia na żaden serwer.</p>
+      <input type="file" id="file" accept=".xlsx" multiple hidden>
+    </div>
+    <div class="result" id="result" role="status"></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="dash"></div>
+    </section>
+    <section id="v-charts" hidden>
+      <h1>Wykresy</h1>
+      <div class="tabs" id="tabs2"></div>
+      <p class="note" id="pst"></p>
+      <div id="chart"></div>
+    </section>
+  </main>
+</div>
+<script>
+(function(){
+var input=document.getElementById('file'),out=document.getElementById('result'),tabs=document.getElementById('tabs'),tabs2=document.getElementById('tabs2'),MKT=0,SER=null,rng={lo:0,hi:0,n:0,v:''},dash=document.getElementById('dash');
+var ACC={},view='all',COL=['#0f6e64','#3b82c4','#e0a030','#c4577a','#7a5cc4','#4aa86a','#d9693c','#5f8f9c','#9aa5a8'];
+function num(x){var n=parseFloat(x);return isNaN(n)?0:n}
+function rows(wb,n){var w=wb.Sheets[n];return w?XLSX.utils.sheet_to_json(w,{header:1,defval:'',raw:false}):[]}
+function fmt(v){return v.toLocaleString('pl-PL',{style:'currency',currency:'PLN'})}
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function parse(wb,fname){
+  var cr=rows(wb,'Cash Operations'),h=cr.findIndex(function(r){return r[0]==='Type'});
+  if(h<0)throw new Error('Brak arkusza Cash Operations');
+  var a={cash:{},total:null,pos:[],prod:'',ops:[],closed:[],open:[],asof:''};
+  cr.slice(h+1).forEach(function(r){
+    if(!r[0])return; if(!a.prod&&r[8])a.prod=r[8];
+    if(r[0]==='Total'){a.total=num(r[5]);return}
+    a.cash[r[0]]=(a.cash[r[0]]||0)+num(r[5]);a.ops.push({d:String(r[4]).slice(0,10),t:r[0],a:num(r[5])});
+  });
+  var or=rows(wb,'Open Positions'),oh=or.findIndex(function(r){return r[0]==='Product'&&r[1]==='Instrument/Position'});
+  if(oh>=0)for(var i=oh+1;i<or.length&&or[i][0];i++){var r=or[i];
+    if(r[4]==='')a.pos.push({name:r[1],ticker:r[2],value:num(r[6]),profit:num(r[13])});else a.open.push({d:String(r[9]).slice(0,10),c:num(r[6])-num(r[13]),t:r[2],v:num(r[5])});}
+  a.asof=String((or[2]||[])[1]||'').slice(0,10);
+  var cl=rows(wb,'Closed Positions'),ch=cl.findIndex(function(r){return r[0]==='Instrument'&&r[1]==='Ticker'});
+  if(ch>=0)cl.slice(ch+1).forEach(function(r){if(r[1])a.closed.push({o:String(r[6]).slice(0,10),c:String(r[8]).slice(0,10),p:num(r[12]),t:r[1],v:num(r[4])})});
+  a.name=a.prod==='IKE'?'IKE':'Konto zwykłe';
+  return a;
+}
+function merge(keys){
+  var m={cash:{},total:0,pos:{},ok:true};
+  keys.forEach(function(k){var a=ACC[k];
+    Object.keys(a.cash).forEach(function(t){m.cash[t]=(m.cash[t]||0)+a.cash[t]});
+    if(a.total!==null)m.total+=a.total;
+    a.pos.forEach(function(p){var x=m.pos[p.ticker]||(m.pos[p.ticker]={name:p.name,value:0,profit:0});x.value+=p.value;x.profit+=p.profit});
+  });
+  m.sum=Object.keys(m.cash).reduce(function(s,t){return s+m.cash[t]},0);
+  m.ok=Math.abs(m.sum-m.total)<0.05;return m;
+}
+function render(){
+  var keys=Object.keys(ACC);if(!keys.length)return;
+  tabs.className='tabs on';
+  var t=[['all','Razem']].concat(keys.map(function(k){return[k,ACC[k].name]}));
+  tabs.innerHTML=t.map(function(x){return '<button type="button" class="tab" data-k="'+esc(x[0])+'" aria-pressed="'+(x[0]===view)+'">'+esc(x[1])+'</button>'}).join('');
+  tabs2.className='tabs on';tabs2.innerHTML=tabs.innerHTML;
+  var m=merge(view==='all'?keys:[view]),c=m.cash,g=function(n){return c[n]||0};
+  var items=Object.keys(m.pos).map(function(k){return{name:m.pos[k].name,value:m.pos[k].value}});
+  var posv=items.reduce(function(s,x){return s+x.value},0),cash=m.total;
+  if(cash>0.005)items.push({name:'Gotówka',value:cash});
+  MKT=posv+cash;var tot=posv+Math.max(cash,0),contrib=g('Deposit')+g('Withdrawal')+g('IKE deposit'),profit=posv+cash-contrib;
+  items.sort(function(a,b){return b.value-a.value});
+  var top=items.slice(0,8),rest=items.slice(8).reduce(function(s,x){return s+x.value},0);
+  if(rest>0)top.push({name:'Pozostałe',value:rest});
+  var off=0,arcs=top.map(function(x,i){var p=tot?x.value/tot*100:0,e='<circle r="15.9155" cx="21" cy="21" fill="none" stroke="'+COL[i%9]+'" stroke-width="7" stroke-dasharray="'+p+' '+(100-p)+'" stroke-dashoffset="'+(25-off)+'"/>';off+=p;return e}).join('');
+  var leg=top.map(function(x,i){var p=tot?x.value/tot*100:0;return '<li><i style="background:'+COL[i%9]+'"></i>'+esc(x.name)+'<span>'+fmt(x.value)+'</span><em>'+p.toFixed(1).replace('.',',')+'%</em></li>'}).join('');
+  function k(l,v,cls){return '<div class="kpi"><small>'+l+'</small><b class="'+(cls||'')+'">'+fmt(v)+'</b></div>'}
+  dash.className='on';
+  dash.innerHTML='<div class="kpis">'+k('Wartość portfela (z gotówką)',posv+cash)+k('Wpłaty netto (po wypłatach)',contrib)+k('Zysk (wartość − wpłaty)',profit,profit>=0?'pos':'neg')+k('Dywidendy netto',g('Dividend')+g('Withholding tax'))+k('Odsetki netto',g('Free funds interest')+g('Free funds interest tax'))+k('Gotówka na koncie',cash)+'</div>'+
+  '<div class="card"><h2>Skład portfela (% wartości)</h2><div class="comp"><svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Skład portfela">'+arcs+'</svg><ul class="legend">'+leg+'</ul></div></div>'+
+  '<p class="note">'+(m.ok?'Suma kontrolna operacji gotówkowych zgadza się z wierszem Total.':'Uwaga: suma operacji nie zgadza się z wierszem Total w pliku.')+(view==='all'?' W widoku łącznym przelewy między kontami IKE się znoszą.':'')+' Zysk obejmuje zrealizowany i niezrealizowany wynik oraz dywidendy; nie uwzględnia jeszcze prezentu akcji.</p>';
+  drawChart();
+}
+
+function dpl(x){return x.slice(8)+'.'+x.slice(5,7)+'.'+x.slice(0,4)}
+var PR={},SHOW={spx:true,wig:true,cost:false},BEN={spx:'^GSPC',wig:'WIG20.WA'};
+var SUF={PL:'.WA',DE:'.DE',UK:'.L',FR:'.PA',NL:'.AS',ES:'.MC',IT:'.MI',CH:'.SW',BE:'.BR',PT:'.LS',SE:'.ST',DK:'.CO',FI:'.HE',NO:'.OL'};
+function ysym(t){var m=String(t).match(/^(.+)\.([A-Z]{2})$/);if(!m)return t;return m[2]==='US'?m[1]:m[1]+(SUF[m[2]]||'.'+m[2])}
+function px(y,s){var p=PR[y];if(!p||!p.d)return null;var lo=0,hi=p.d.length-1,r=-1;while(lo<=hi){var m=(lo+hi)>>1;if(p.d[m]<=s){r=m;lo=m+1}else hi=m-1}return r<0?null:p.c[r]}
+function plpx(y,s){var v=px(y,s);if(v===null)return null;var c=PR[y].cur;if(!c||c==='PLN')return v;var f=px((c==='GBp'?'GBP':c)+'PLN=X',s);return f===null?null:v*f*(c==='GBp'?0.01:1)}
+function dpl(x){return x.slice(8)+'.'+x.slice(5,7)+'.'+x.slice(0,4)}
+function ps(t){document.getElementById('pst').textContent=t}
+function get(sy,from){return fetch('/api/prices?symbols='+encodeURIComponent(sy.join(','))+'&from='+from).then(function(r){if(!r.ok)throw new Error('api');return r.json()})}
+function loadPrices(){
+  var T={'^GSPC':1,'WIG20.WA':1},from='9999';
+  Object.keys(ACC).forEach(function(k){var a=ACC[k];a.open.concat(a.closed).forEach(function(p){T[ysym(p.t)]=1});a.ops.forEach(function(o){if(o.d<from)from=o.d})});
+  var f=new Date(from+'T00:00:00Z');f=new Date(f.getTime()-10*864e5).toISOString().slice(0,10);
+  ps('Pobieram notowania…');
+  get(Object.keys(T),f).then(function(r){PR=r;var need={};Object.keys(r).forEach(function(k){var c=r[k].cur;if(c&&c!=='PLN')need[(c==='GBp'?'GBP':c)+'PLN=X']=1});var n=Object.keys(need);return n.length?get(n,f):{}})
+  .then(function(r2){Object.keys(r2).forEach(function(k){PR[k]=r2[k]});
+    var bad=Object.keys(PR).filter(function(k){return !PR[k].d||!PR[k].d.length});
+    ps('Notowania pobrane z Yahoo Finance.'+(bad.length?' Brak notowań dla: '+bad.join(', ')+' (te pozycje są wyceniane po koszcie zakupu).':''));render()})
+  .catch(function(){ps('Nie udało się pobrać notowań. Ceny działają dopiero po wdrożeniu strony na Vercel; na razie wykres pokazuje wycenę po koszcie zakupu.')});
+}
+function series(keys){
+  var ops=[],cl=[],op=[],end='';
+  keys.forEach(function(k){var a=ACC[k];ops=ops.concat(a.ops);cl=cl.concat(a.closed);op=op.concat(a.open);if(a.asof>end)end=a.asof});
+  if(!ops.length)return null;
+  ops.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0});
+  if(ops[ops.length-1].d>end)end=ops[ops.length-1].d;
+  var d=new Date(ops[0].d+'T00:00:00Z'),stop=new Date(end+'T00:00:00Z'),D=[],B=[],C=[],M=[],Fa=[],G={spx:[],wig:[]},U={spx:0,wig:0},P={spx:0,wig:0},i=0,cash=0,ctr=0;
+  for(;d<=stop;d=new Date(d.getTime()+864e5)){
+    var s=d.toISOString().slice(0,10),cost=0,val=0,fl=0;
+    while(i<ops.length&&ops[i].d<=s){var o=ops[i++];cash+=o.a;if(o.t==='Deposit'||o.t==='Withdrawal'||o.t==='IKE deposit'){ctr+=o.a;fl+=o.a}}
+    cl.forEach(function(p){if(p.o<=s&&p.c>s){cost+=p.p;var v=plpx(ysym(p.t),s);val+=v===null?p.p:v*p.v}});
+    op.forEach(function(p){if(p.d<=s){cost+=p.c;var v=plpx(ysym(p.t),s);val+=v===null?p.c:v*p.v}});
+    ['spx','wig'].forEach(function(b){var q=plpx(BEN[b],s);if(q===null){P[b]+=fl;G[b].push(P[b])}else{U[b]=Math.max(0,U[b]+(P[b]+fl)/q);P[b]=0;G[b].push(U[b]*q)}});
+    D.push(s);B.push(cash+cost);C.push(ctr);M.push(cash+val);Fa.push(fl);
+  }
+  return{D:D,B:B,C:C,M:M,Fa:Fa,G:G};
+}
+function lines(){var S=SER,L=[['Portfel (wartość rynkowa)',S.M,'l1'],['Wpłacony kapitał (netto)',S.C,'l2']];
+  if(SHOW.cost)L.push(['Wartość wg kosztu zakupu',S.B,'l5']);if(SHOW.spx)L.push(['S&P 500 – portfel-duch',S.G.spx,'l3']);if(SHOW.wig)L.push(['WIG20 – portfel-duch',S.G.wig,'l4']);return L}
+function drawChart(){
+  var box=document.getElementById('chart');
+  if(!Object.keys(ACC).length){box.innerHTML='<p>Najpierw zaimportuj pliki w zakładce Import danych.</p>';return}
+  SER=series(view==='all'?Object.keys(ACC):[view]);var n=SER.D.length;
+  if(rng.n!==n||rng.v!==view)rng={lo:0,hi:n-1,n:n,v:view};
+  function cb(id,k,t){return '<label><input type="checkbox" id="'+id+'" '+(SHOW[k]?'checked':'')+'> '+t+'</label>'}
+  box.innerHTML='<div class="card"><h2>Wartość portfela w czasie</h2><div class="lg">'+cb('cs','spx','S&P 500 (portfel-duch)')+cb('cw','wig','WIG20 (portfel-duch)')+cb('cc','cost','Wartość wg kosztu zakupu')+'</div><div id="rd"></div><svg id="csvg" viewBox="0 0 700 320" role="img" aria-label="Wykres wartości portfela"></svg><div class="lg" id="lgd"></div><div class="sl"><label>Od: <input type="date" id="dlo" min="'+SER.D[0]+'" max="'+SER.D[n-1]+'"><input type="range" id="lo" min="0" max="'+(n-1)+'" value="'+rng.lo+'"></label><label>Do: <input type="date" id="dhi" min="'+SER.D[0]+'" max="'+SER.D[n-1]+'"><input type="range" id="hi" min="0" max="'+(n-1)+'" value="'+rng.hi+'"></label></div><p class="note" id="chk"></p><p class="note">Portfel-duch: każda Twoja wpłata i wypłata jest tego samego dnia odwzorowana w benchmarku (przeliczonym na PLN), więc porównanie nie jest zniekształcone terminem wpłat. Wycena dzienna używa kursów zamknięcia z Yahoo Finance; pozycje bez notowań są liczone po koszcie.</p></div><div class="card"><h2>Obsunięcia portfela (drawdown)</h2><p id="ddsum" class="note" style="margin:0 0 8px"></p><svg id="dsvg" viewBox="0 0 700 240" role="img" aria-label="Wykres obsunięć portfela" style="width:100%;height:auto;display:block"></svg><p class="note">Obsunięcie to spadek od najwyższego dotychczasowego poziomu. Liczone jest na indeksie stopy zwrotu ważonej czasem (TWR), więc nowe wpłaty nie maskują strat rynkowych. Wykres pokazuje zakres dat wybrany suwakami powyżej.</p></div>';
+  paint();
+}
+function paint(){
+  var S=SER,lo=rng.lo,hi=rng.hi,L=lines(),D=S.D.slice(lo,hi+1),m=D.length;
+  var a1=document.getElementById('dlo'),a2=document.getElementById('dhi');if(a1)a1.value=S.D[lo];if(a2)a2.value=S.D[hi];
+  var all=[];L.forEach(function(l){all=all.concat(l[1].slice(lo,hi+1))});
+  var mn=Math.min.apply(null,all),mx=Math.max.apply(null,all),pad=(mx-mn||1)*0.08;mn=Math.max(0,mn-pad);mx+=pad;
+  var l0=64,R=16,T=12,H=320,W=700,bt=28;
+  function X(i){return l0+(m>1?i/(m-1):0)*(W-l0-R)}function Y(v){return T+(1-(v-mn)/(mx-mn))*(H-T-bt)}
+  function path(a){return a.slice(lo,hi+1).map(function(v,i){return(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)}).join('')}
+  var g='';for(var k=0;k<=4;k++){var v=mn+(mx-mn)*k/4,y=Y(v);g+='<line class="grid" x1="'+l0+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text class="ax" x="'+(l0-6)+'" y="'+(y+4)+'" text-anchor="end">'+Math.round(v).toLocaleString('pl-PL')+'</text>'}
+  for(var q=0;q<=3;q++){var ix=Math.round((m-1)*q/3);g+='<text class="ax" x="'+X(ix)+'" y="'+(H-8)+'" text-anchor="'+(q===0?'start':q===3?'end':'middle')+'">'+dpl(D[ix])+'</text>'}
+  var ps_=L.slice().reverse().map(function(l){return '<path class="'+l[2]+'" d="'+path(l[1])+'"/>'}).join('');
+  document.getElementById('csvg').innerHTML=g+ps_+'<line class="cur" id="cur" y1="'+T+'" y2="'+(H-bt)+'" style="display:none"/>';
+  var CL={l1:'var(--accent)',l2:'var(--muted)',l3:'#e0a030',l4:'#7a5cc4',l5:'var(--muted)'};
+  document.getElementById('lgd').innerHTML=L.map(function(l){return '<span><i style="background:'+CL[l[2]]+'"></i>'+l[0]+': <b>'+fmt(l[1][hi])+'</b></span>'}).join('');
+  var last=S.M[S.M.length-1];document.getElementById('chk').textContent='Kontrola: ostatni punkt wykresu '+fmt(last)+', wartość z pliku XTB '+fmt(MKT)+' (różnica '+fmt(last-MKT)+').';
+  document.getElementById('rd').textContent='';
+  paintDD();
+}
+function pc(v){return (v*100).toFixed(1).replace('.',',')+'%'}
+function paintDD(){
+  var S=SER,n=S.M.length,idx=[],dd=[],pk=[],x=1,mx=1,pi=0,prev=0,i,r,base;
+  for(i=0;i<n;i++){base=prev+S.Fa[i];r=base>0?S.M[i]/base-1:0;x*=1+r;idx.push(x);if(x>mx){mx=x;pi=i}pk.push(pi);dd.push(x/mx-1);prev=S.M[i]}
+  var ti=0;for(i=1;i<n;i++)if(dd[i]<dd[ti])ti=i;
+  var rec=-1;for(i=ti+1;i<n;i++)if(idx[i]>=idx[pk[ti]]){rec=i;break}
+  var sm=document.getElementById('ddsum');
+  sm.textContent=dd[ti]>-0.0005?'W całym okresie nie było obsunięć.':'Maksymalne obsunięcie: '+pc(dd[ti])+' (szczyt '+dpl(S.D[pk[ti]])+', dołek '+dpl(S.D[ti])+', '+(rec>=0?'odrobione '+dpl(S.D[rec])+' po '+(rec-ti)+' dniach':'jeszcze nieodrobione')+'). Obecne obsunięcie: '+pc(dd[n-1])+'.';
+  var lo=rng.lo,hi=rng.hi,D=S.D.slice(lo,hi+1),A=dd.slice(lo,hi+1),m=D.length,mn=Math.min.apply(null,A.concat([-0.02]))*1.1;
+  var l0=64,R=16,T=12,H=240,W=700,bt=28;
+  function X(k){return l0+(m>1?k/(m-1):0)*(W-l0-R)}function Y(v){return T+(v/mn)*(H-T-bt)}
+  var g='';[0,0.5,1].forEach(function(f){var v=mn*f,y=Y(v);g+='<line class="grid" x1="'+l0+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text class="ax" x="'+(l0-6)+'" y="'+(y+4)+'" text-anchor="end">'+pc(v)+'</text>'});
+  for(var q=0;q<=3;q++){var ix=Math.round((m-1)*q/3);g+='<text class="ax" x="'+X(ix)+'" y="'+(H-8)+'" text-anchor="'+(q===0?'start':q===3?'end':'middle')+'">'+dpl(D[ix])+'</text>'}
+  var pts=A.map(function(v,k){return X(k).toFixed(1)+' '+Y(v).toFixed(1)});
+  var area='M'+X(0)+' '+Y(0)+'L'+pts.join('L')+'L'+X(m-1)+' '+Y(0)+'Z',line='M'+pts.join('L');
+  var mk='';if(ti>=lo&&ti<=hi&&dd[ti]<-0.0005){var kx=X(ti-lo),ky=Y(dd[ti]);mk='<circle cx="'+kx+'" cy="'+ky+'" r="4.5" fill="#c0392b"/><text class="ax" x="'+Math.min(kx,W-70)+'" y="'+(ky-9)+'" text-anchor="middle" style="fill:#c0392b;font-weight:600">'+pc(dd[ti])+'</text>'}
+  document.getElementById('dsvg').innerHTML=g+'<path class="ddf" d="'+area+'"/><path class="ddl" d="'+line+'"/>'+mk;
+}
+document.addEventListener('input',function(e){
+  var id=e.target.id;if(id!=='lo'&&id!=='hi')return;
+  var v=+e.target.value;if(id==='lo')rng.lo=Math.min(v,rng.hi-1);else rng.hi=Math.max(v,rng.lo+1);
+  rng.lo=Math.max(0,rng.lo);rng.hi=Math.min(rng.n-1,rng.hi);
+  document.getElementById('lo').value=rng.lo;document.getElementById('hi').value=rng.hi;paint();
+});
+document.addEventListener('change',function(e){var m={cs:'spx',cw:'wig',cc:'cost'}[e.target.id];if(m){SHOW[m]=e.target.checked;paint()}});
+document.addEventListener('change',function(e){
+  var id=e.target.id;if(id!=='dlo'&&id!=='dhi')return;
+  var v=e.target.value,D=SER.D,n=D.length,i;if(!v){paint();return}
+  if(id==='dlo'){i=0;while(i<n-1&&D[i]<v)i++;rng.lo=Math.min(i,rng.hi-1)}
+  else{i=n-1;while(i>0&&D[i]>v)i--;rng.hi=Math.max(i,rng.lo+1)}
+  rng.lo=Math.max(0,rng.lo);rng.hi=Math.min(n-1,rng.hi);
+  document.getElementById('lo').value=rng.lo;document.getElementById('hi').value=rng.hi;paint();
+});
+document.addEventListener('pointermove',function(e){
+  var sv=e.target.closest&&e.target.closest('#csvg');if(!sv||!SER)return;
+  var r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*700,m=rng.hi-rng.lo+1,i=Math.round((x-64)/(700-64-16)*(m-1));
+  if(i<0||i>=m)return;var j=rng.lo+i,cur=document.getElementById('cur'),px_=64+(m>1?i/(m-1):0)*(700-64-16);
+  cur.setAttribute('x1',px_);cur.setAttribute('x2',px_);cur.style.display='';
+  document.getElementById('rd').textContent=dpl(SER.D[j])+' — '+lines().map(function(l){return l[0].split(' (')[0].split(' –')[0]+': '+fmt(l[1][j])}).join(' · ');
+});
+function show(v){
+  document.getElementById('v-import').hidden=v!=='import';document.getElementById('v-charts').hidden=v!=='charts';
+  document.getElementById('menu-import').setAttribute('aria-current',v==='import'?'page':'false');
+  document.getElementById('menu-charts').setAttribute('aria-current',v==='charts'?'page':'false');
+  window.scrollTo(0,0);if(v==='charts')drawChart();
+}
+document.getElementById('menu-charts').addEventListener('click',function(){show('charts')});
+document.addEventListener('click',function(e){var b=e.target.closest('.tab');if(b){view=b.dataset.k;render()}});
+document.getElementById('pick').addEventListener('click',function(){input.click()});
+document.getElementById('menu-import').addEventListener('click',function(){show('import')});
+input.addEventListener('change',function(){
+  var fs=Array.prototype.slice.call(input.files||[]);if(!fs.length)return;
+  if(typeof XLSX==='undefined'){out.className='result on err';out.textContent='Nie udało się załadować biblioteki do czytania XLSX. Odśwież stronę.';return}
+  var msgs=[],bad=[];
+  Promise.all(fs.map(function(f){
+    if(!/\.xlsx$/i.test(f.name)){bad.push(f.name+': obsługiwany jest tylko format .xlsx');return}
+    return f.arrayBuffer().then(function(b){var a=parse(XLSX.read(b,{type:'array'}),f.name);ACC[a.prod||f.name]=a;msgs.push(a.name+': '+f.name)})
+      .catch(function(e){bad.push(f.name+': '+e.message)});
+  })).then(function(){
+    out.className='result on'+(bad.length&&!msgs.length?' err':'');
+    out.innerHTML='<strong></strong><span></span>';
+    out.querySelector('strong').textContent=msgs.length?'Wczytano: '+msgs.join('; '):'Nie wczytano żadnego pliku';
+    out.querySelector('span').textContent=bad.join(' | ');
+    view='all';render();input.value='';loadPrices();
+  });
+});
+})();
+</script>
+</body>
+</html>
