@@ -12,12 +12,17 @@ module.exports = async (req, res) => {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const x = (await r.json()).chart.result[0];
       const cl = x.indicators.quote[0].close, d = [], c = [];
-      (x.timestamp || []).forEach((t, i) => {
-        if (cl[i] != null) { d.push(new Date(t * 1000).toISOString().slice(0, 10)); c.push(cl[i]); }
+      const ts = x.timestamp || [];
+      const reg = x.meta && x.meta.currentTradingPeriod && x.meta.currentTradingPeriod.regular;
+      const now = Date.now() / 1000;
+      const live = reg && now >= reg.start && now < reg.end;
+      ts.forEach((t, i) => {
+        if (live && i === ts.length - 1 && t >= reg.start) return; // skip the unfinished session
+        if (cl[i] != null && cl[i] > 0) { d.push(new Date(t * 1000).toISOString().slice(0, 10)); c.push(cl[i]); }
       });
       out[s] = { cur: x.meta.currency, d, c };
     } catch (e) { out[s] = { err: String(e.message || e) }; }
   }));
-  res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', 's-maxage=900, stale-while-revalidate=3600');
   res.status(200).json(out);
 };
